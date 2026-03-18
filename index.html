@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Docker Ports in Use</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background: #1e1e1e; color: #ddd; margin: 0; padding: 20px; }
+        h1 { color: #00ccff; }
+        p { color: #aaa; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; background: #2d2d2d; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #444; }
+        th { background: #333; }
+        tr:hover { background: #383838; }
+        .port { font-family: monospace; background: #444; padding: 4px 10px; border-radius: 6px; font-weight: bold; }
+        .link { color: #00ffaa; text-decoration: none; font-weight: 500; }
+        .link:hover { text-decoration: underline; color: #00ffcc; }
+        .group-sso { background: #1f3a1f; }
+        .group-viewers { background: #1f2a3a; }
+        .group-services { background: #3a2a1f; }
+        .group-banks { background: #3a1f1f; }
+        .car { font-size: 1.3em; margin-right: 8px; }
+    </style>
+</head>
+<body>
+    <h1>🚀 Docker Published Ports</h1>
+    <p>Auto-refreshes every 10 seconds • Click any port to open it</p>
+    <table id="portTable">
+        <thead>
+            <tr>
+                <th>Host Port</th>
+                <th>Container Port</th>
+                <th>Service / Stack</th>
+                <th>Container Name</th>
+                <th>Image</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <script>
+        const tableBody = document.querySelector('#portTable tbody');
+
+        function getCarEmoji(port) {
+            if (port >= 10000 && port <= 10099) return '🔑';
+            if (port >= 10100 && port <= 10199) return '👀';
+            if (port >= 10200 && port <= 10299) return '⚙️';
+            if (port >= 10300 && port <= 10399) return '🏦';
+            return '🚗';
+        }
+
+        async function loadPorts() {
+            try {
+                const res = await fetch('http://localhost/containers/json?all=true');
+                const containers = await res.json();
+                tableBody.innerHTML = '';
+
+                let allRows = [];
+
+                containers.forEach(c => {
+                    const name = (c.Names[0] || '').replace(/^\//, '');
+                    const stack = c.Labels['com.docker.compose.project'] || '-';
+                    const image = c.Image.split(':')[0].split('/').pop();
+                    const status = c.State === 'running' ? '✅ running' : c.State;
+
+                    if (c.Ports && c.Ports.length > 0) {
+                        c.Ports.forEach(p => {
+                            if (p.PublicPort) {
+                                const hostPort = p.PublicPort;
+                                const car = getCarEmoji(hostPort);
+                                const link = `<a href="http://${window.location.hostname}:${hostPort}" target="_blank" class="link">${hostPort}</a>`;
+
+                                const row = document.createElement('tr');
+                                let groupClass = '';
+                                if (hostPort >= 10000 && hostPort <= 10099) groupClass = 'group-sso';
+                                else if (hostPort >= 10100 && hostPort <= 10199) groupClass = 'group-viewers';
+                                else if (hostPort >= 10200 && hostPort <= 10299) groupClass = 'group-services';
+                                else if (hostPort >= 10300 && hostPort <= 10399) groupClass = 'group-banks';
+
+                                row.className = groupClass;
+                                row.innerHTML = `
+                                    <td><span class="car">${car}</span><span class="port">${link}</span></td>
+                                    <td><span class="port">${p.PrivatePort}</span></td>
+                                    <td>${stack}</td>
+                                    <td><strong>${name}</strong></td>
+                                    <td>${image}</td>
+                                    <td>${status}</td>
+                                `;
+                                allRows.push(row);
+                            }
+                        });
+                    }
+                });
+
+                allRows.sort((a, b) => parseInt(a.cells[0].textContent.replace(/\D/g,'')) - parseInt(b.cells[0].textContent.replace(/\D/g,'')));
+                allRows.forEach(row => tableBody.appendChild(row));
+
+            } catch (err) {
+                tableBody.innerHTML = `<tr><td colspan="6" style="color:#ff6666; text-align:center; padding:30px;">Error connecting to Docker API.<br>Make sure /var/run/docker.sock is mounted.</td></tr>`;
+            }
+        }
+
+        loadPorts();
+        setInterval(loadPorts, 10000);
+    </script>
+</body>
+</html>
