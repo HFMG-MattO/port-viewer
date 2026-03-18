@@ -1,0 +1,10 @@
+services:
+  port-viewer:
+    image: nginx:alpine
+    container_name: docker-port-viewer
+    restart: unless-stopped
+    ports:
+      - "9999:80"
+    volumes:
+      - ./index.html:/usr/share/nginx/html/index.html:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
