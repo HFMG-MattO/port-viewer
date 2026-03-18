@@ -1,3 +1,5 @@
+version: '3.8'
+
 services:
   port-viewer:
     image: nginx:alpine
@@ -6,5 +8,8 @@ services:
     ports:
       - "9999:80"
     volumes:
-      - ./index.html:/usr/share/nginx/html/index.html:ro
+      - type: bind
+        source: ./index.html
+        target: /usr/share/nginx/html/index.html
+        read_only: true
       - /var/run/docker.sock:/var/run/docker.sock:ro
